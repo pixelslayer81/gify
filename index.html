@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gify — MOV to GIF Converter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0D0D0D;
+      --surface:  rgba(17,17,17,0.85);
+      --surface2: rgba(22,22,22,0.85);
+      --border:   rgba(240,235,225,0.10);
+      --border-hi:rgba(240,235,225,0.28);
+      --accent:   #C8003C;
+      --danger:   #f87171;
+      --text:     #F0EBE1;
+      --muted:    rgba(240,235,225,0.38);
+      --radius:   3px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', 'Cascadia Code', 'Consolas', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 96px;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-size: clamp(4rem, 12vw, 7rem);
+      font-weight: 300;
+      font-style: italic;
+      color: #F0EBE1;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      margin-bottom: 52px;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 12px;
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    /* ── Card group (upload + settings + convert) ── */
+    .card-group {
+      width: 100%;
+      max-width: 640px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 2px;
+    }
+
+    .card {
+      background: var(--surface);
+      padding: 28px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card:last-child {
+      border-bottom: none;
+    }
+
+    /* Standalone output card */
+    .card-solo {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      width: 100%;
+      max-width: 640px;
+      margin-top: 2px;
+    }
+
+    /* ── Section label ───────────────────────────── */
+    .section-label {
+      font-size: 0.60rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.20em;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Drop zone ───────────────────────────────── */
+    #drop-zone {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 52px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    #drop-zone:hover {
+      border-color: var(--border-hi);
+    }
+
+    #drop-zone.drag-over {
+      border-color: var(--text);
+      background: rgba(240,235,225,0.03);
+    }
+
+    #drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-arrow {
+      display: block;
+      font-size: 1.6rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+
+    #drop-zone:hover .upload-arrow,
+    #drop-zone.drag-over .upload-arrow {
+      color: var(--text);
+    }
+
+    #drop-zone h2 {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.80rem;
+      font-weight: 500;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    #drop-zone p {
+      color: var(--muted);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+    }
+
+    #file-name {
+      margin-top: 16px;
+      font-size: 0.72rem;
+      color: var(--accent);
+      min-height: 18px;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Settings grid ───────────────────────────── */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px 36px;
+    }
+
+    @media (max-width: 480px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.60rem;
+      font-weight: 400;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      margin-bottom: 12px;
+    }
+
+    /* Range input */
+    .field input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 1px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+      border-radius: 0;
+    }
+
+    .field input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .field input[type="range"]:hover::-webkit-slider-thumb {
+      background: #fff;
+      transform: scale(1.2);
+    }
+
+    .field input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border: none;
+      border-radius: 50%;
+      background: var(--text);
+      cursor: pointer;
+    }
+
+    .field input[type="range"]::-moz-range-track {
+      height: 1px;
+      background: var(--border);
+    }
+
+    .field .value-display {
+      font-size: 0.72rem;
+      color: var(--text);
+      font-weight: 400;
+      margin-top: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    /* Select */
+    .field select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 0.72rem;
+      font-family: 'DM Mono', monospace;
+      cursor: pointer;
+      outline: none;
+      letter-spacing: 0.04em;
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(240,235,225,0.35)'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 30px;
+    }
+
+    .field select:focus { border-color: var(--border-hi); }
+
+    .field select option {
+      background: #1a1a1a;
+      color: var(--text);
+    }
+
+    /* Number inputs */
+    .trim-row input[type="number"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 0.72rem;
+      font-family: 'DM Mono', monospace;
+      outline: none;
+      letter-spacing: 0.04em;
+      -moz-appearance: textfield;
+    }
+
+    .trim-row input[type="number"]::-webkit-inner-spin-button,
+    .trim-row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    .trim-row input[type="number"]:focus { border-color: var(--border-hi); }
+
+    .trim-row span {
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-top: 6px;
+      display: block;
+      letter-spacing: 0.08em;
+    }
+
+    /* ── Convert button ──────────────────────────── */
+    #convert-btn {
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 0.72rem;
+      font-family: 'DM Mono', monospace;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    #convert-btn:hover:not(:disabled) { opacity: 0.78; }
+    #convert-btn:active:not(:disabled) { opacity: 0.65; }
+
+    #convert-btn:disabled {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* ── Progress ────────────────────────────────── */
+    #progress-wrap {
+      display: none;
+      margin-top: 20px;
+    }
+
+    .progress-bar-track {
+      background: var(--border);
+      height: 1px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--text);
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+
+    #progress-label {
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-top: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    /* ── Log ─────────────────────────────────────── */
+    #log {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      max-height: 110px;
+      overflow-y: auto;
+      margin-top: 16px;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-all;
+      letter-spacing: 0.02em;
+      line-height: 1.6;
+    }
+
+    /* ── Error ───────────────────────────────────── */
+    #error-msg {
+      background: rgba(248,113,113,0.05);
+      border: 1px solid rgba(248,113,113,0.25);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      color: var(--danger);
+      font-size: 0.72rem;
+      margin-top: 16px;
+      display: none;
+      letter-spacing: 0.04em;
+      line-height: 1.6;
+    }
+
+    /* ── Output ──────────────────────────────────── */
+    #output-section {
+      display: none;
+    }
+
+    #gif-preview {
+      width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .output-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .output-meta .meta-info {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.10em;
+    }
+
+    .output-meta .meta-info span {
+      color: var(--text);
+    }
+
+    #download-btn {
+      padding: 9px 20px;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      font-size: 0.68rem;
+      font-family: 'DM Mono', monospace;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    #download-btn:hover {
+      border-color: var(--text);
+      background: rgba(240,235,225,0.05);
+    }
+
+    /* ── Loading overlay ─────────────────────────── */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(13,13,13,0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 22px;
+      z-index: 10000;
+      backdrop-filter: blur(3px);
+    }
+
+    #loading-overlay.visible { display: flex; }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading-overlay p {
+      color: var(--muted);
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    /* ── Footer ──────────────────────────────────── */
+    footer {
+      margin-top: 56px;
+      color: var(--muted);
+      font-size: 0.60rem;
+      text-align: center;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    /* ── Stacking above noise canvas ────────────── */
+    header, .card-group, .card-solo, footer {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Scrollbar ───────────────────────────────── */
+    #log::-webkit-scrollbar { width: 4px; }
+    #log::-webkit-scrollbar-track { background: transparent; }
+    #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<div id="loading-overlay">
+    <div class="spinner"></div>
+    <p>Loading engine&hellip;</p>
+  </div>
+
+  <header>
+    <h1>Gify</h1>
+    <p>Convert video to high&#8209;quality GIF &mdash; entirely in your browser</p>
+  </header>
+
+  <div class="card-group">
+
+    <!-- Upload -->
+    <div class="card">
+      <div id="drop-zone">
+        <input type="file" id="file-input" accept="video/*,.mov,.mp4,.webm,.avi" />
+        <span class="upload-arrow">↓</span>
+        <h2>Drop your video here</h2>
+        <p>MOV &nbsp;&middot;&nbsp; MP4 &nbsp;&middot;&nbsp; WebM &nbsp;&middot;&nbsp; AVI</p>
+        <div id="file-name"></div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <div class="section-label">Settings</div>
+      <div class="settings-grid">
+
+        <div class="field">
+          <label>Frame Rate</label>
+          <input type="range" id="fps" min="5" max="25" value="12" step="1" />
+          <div class="value-display"><span id="fps-val">12</span> fps</div>
+        </div>
+
+        <div class="field">
+          <label>Width</label>
+          <select id="width">
+            <option value="320">320 px &mdash; Small</option>
+            <option value="480" selected>480 px &mdash; Medium</option>
+            <option value="640">640 px &mdash; Large</option>
+            <option value="800">800 px &mdash; XL</option>
+            <option value="-1">Original</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Start Time</label>
+          <div class="trim-row">
+            <div>
+              <input type="number" id="start-time" min="0" step="0.1" placeholder="0" value="0" />
+              <span>seconds from start</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Duration</label>
+          <div class="trim-row">
+            <div>
+              <input type="number" id="duration" min="0.5" max="60" step="0.5" placeholder="Full" />
+              <span>leave blank for full</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field" style="grid-column: 1 / -1;">
+          <label>Color Dithering</label>
+          <select id="dither">
+            <option value="sierra2_4a">Sierra2 4A &mdash; Recommended</option>
+            <option value="bayer:bayer_scale=3">Bayer Scale 3 &mdash; Compact</option>
+            <option value="floyd_steinberg">Floyd-Steinberg &mdash; Smooth</option>
+            <option value="none">None &mdash; Fastest</option>
+          </select>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Convert -->
+    <div class="card">
+      <button id="convert-btn" disabled>Select a video to convert</button>
+
+      <div id="error-msg"></div>
+
+      <div id="progress-wrap">
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+        <div id="progress-label">Processing&hellip;</div>
+      </div>
+
+      <div id="log"></div>
+    </div>
+
+  </div><!-- /.card-group -->
+
+  <!-- Output -->
+  <div class="card-solo" id="output-section">
+    <div class="section-label">Output</div>
+    <img id="gif-preview" src="" alt="GIF preview" />
+    <div class="output-meta">
+      <div class="meta-info">
+        <span id="gif-size">&mdash;</span>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<span id="gif-dims">&mdash;</span>
+      </div>
+      <button id="download-btn">Download GIF</button>
+    </div>
+  </div>
+
+  <footer>No data leaves your device</footer>
+
+  <!-- COOP/COEP headers via service worker (required for GitHub Pages) -->
+  <script src="coi-serviceworker.js"></script>
+
+  <!-- FFmpeg.wasm — local files -->
+  <script src="lib/ffmpeg.js"></script>
+  <script src="lib/ffmpeg-util.js"></script>
+
+  <script>
+    // ── Animated grain noise overlay ────────────────────────────
+    (function () {
+      const canvas = document.createElement('canvas');
+      canvas.style.cssText =
+        'position:fixed;top:0;left:0;width:100%;height:100%;' +
+        'pointer-events:none;z-index:0;opacity:0.07;';
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+
+      function resize() {
+        canvas.width  = window.innerWidth * 2;
+        canvas.height = window.innerHeight * 2;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function tick() {
+        const w = canvas.width, h = canvas.height;
+        const img = ctx.createImageData(w, h);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = Math.random() * 255 | 0;
+          d[i] = d[i + 1] = d[i + 2] = v;
+          d[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        requestAnimationFrame(tick);
+      }
+      tick();
+    })();
+
+    // ── App ──────────────────────────────────────────────────────
+    const { FFmpeg } = FFmpegWASM;
+    const { fetchFile } = FFmpegUtil;
+
+    let ffmpeg = null;
+    let selectedFile = null;
+    let gifBlob = null;
+
+    // --- UI refs ---
+    const dropZone    = document.getElementById('drop-zone');
+    const fileInput   = document.getElementById('file-input');
+    const fileNameEl  = document.getElementById('file-name');
+    const convertBtn  = document.getElementById('convert-btn');
+    const progressWrap= document.getElementById('progress-wrap');
+    const progressFill= document.getElementById('progress-fill');
+    const progressLbl = document.getElementById('progress-label');
+    const outputSec   = document.getElementById('output-section');
+    const gifPreview  = document.getElementById('gif-preview');
+    const gifSizeEl   = document.getElementById('gif-size');
+    const gifDimsEl   = document.getElementById('gif-dims');
+    const downloadBtn = document.getElementById('download-btn');
+    const logEl       = document.getElementById('log');
+    const errorEl     = document.getElementById('error-msg');
+    const loadingOv   = document.getElementById('loading-overlay');
+    const fpsInput    = document.getElementById('fps');
+    const fpsVal      = document.getElementById('fps-val');
+
+    // --- FPS display ---
+    fpsInput.addEventListener('input', () => { fpsVal.textContent = fpsInput.value; });
+
+    // --- Drag & drop ---
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f) setFile(f);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    function setFile(f) {
+      selectedFile = f;
+      fileNameEl.textContent = f.name + '  (' + formatBytes(f.size) + ')';
+      convertBtn.disabled = false;
+      convertBtn.textContent = 'Convert to GIF';
+      outputSec.style.display = 'none';
+      hideError();
+    }
+
+    // --- Load FFmpeg ---
+    async function loadFFmpeg() {
+      loadingOv.classList.add('visible');
+      try {
+        ffmpeg = new FFmpeg();
+        ffmpeg.on('log', ({ message }) => {
+          appendLog(message);
+          const m = message.match(/time=(\d+):(\d+):([\d.]+)/);
+          if (m) {
+            const secs = parseInt(m[1]) * 3600 + parseInt(m[2]) * 60 + parseFloat(m[3]);
+            const dur = parseFloat(document.getElementById('duration').value) || estimatedDur;
+            if (dur > 0) setProgress(Math.min(secs / dur, 0.95));
+          }
+        });
+        ffmpeg.on('progress', ({ progress }) => {
+          if (progress >= 0 && progress <= 1) setProgress(progress);
+        });
+
+        const base = new URL('./lib/', document.baseURI).href;
+        await ffmpeg.load({
+          coreURL: base + 'ffmpeg-core.js',
+          wasmURL: base + 'ffmpeg-core.wasm',
+        });
+      } catch (e) {
+        showError('Failed to load FFmpeg engine: ' + e.message);
+      } finally {
+        loadingOv.classList.remove('visible');
+      }
+    }
+
+    let estimatedDur = 10;
+
+    // --- Convert ---
+    convertBtn.addEventListener('click', async () => {
+      if (!selectedFile || !ffmpeg) return;
+
+      hideError();
+      outputSec.style.display = 'none';
+      logEl.style.display = 'block';
+      logEl.textContent = '';
+      progressWrap.style.display = 'block';
+      setProgress(0);
+      convertBtn.disabled = true;
+      convertBtn.textContent = 'Converting...';
+
+      try {
+        const fps     = parseInt(fpsInput.value);
+        const width   = document.getElementById('width').value;
+        const dither  = document.getElementById('dither').value;
+        const startT  = parseFloat(document.getElementById('start-time').value) || 0;
+        const durVal  = document.getElementById('duration').value;
+        estimatedDur  = durVal ? parseFloat(durVal) : 30;
+
+        const inName  = 'input_' + Date.now() + getExt(selectedFile.name);
+        const palName = 'palette.png';
+        const outName = 'output.gif';
+
+        progressLbl.textContent = 'Writing input file...';
+        await ffmpeg.writeFile(inName, await fetchFile(selectedFile));
+
+        const scaleFilter = width === '-1' ? `fps=${fps}` : `fps=${fps},scale=${width}:-1:flags=lanczos`;
+        const paletteFilter = `${scaleFilter},palettegen=stats_mode=diff`;
+        const gifFilter = `${scaleFilter}[x];[x][1:v]paletteuse=dither=${dither}`;
+
+        progressLbl.textContent = 'Step 1/2 — Generating palette...';
+        const pass1 = ['-ss', String(startT)];
+        if (durVal) pass1.push('-t', String(durVal));
+        pass1.push('-i', inName, '-vf', paletteFilter, '-y', palName);
+        await ffmpeg.exec(pass1);
+
+        setProgress(0.45);
+
+        progressLbl.textContent = 'Step 2/2 — Rendering GIF...';
+        const pass2 = ['-ss', String(startT)];
+        if (durVal) pass2.push('-t', String(durVal));
+        pass2.push('-i', inName, '-i', palName, '-lavfi', gifFilter, '-y', outName);
+        await ffmpeg.exec(pass2);
+
+        setProgress(0.98);
+        progressLbl.textContent = 'Reading output...';
+
+        const data = await ffmpeg.readFile(outName);
+        gifBlob = new Blob([data.buffer], { type: 'image/gif' });
+        const url = URL.createObjectURL(gifBlob);
+
+        gifPreview.src = url;
+        gifSizeEl.textContent = formatBytes(gifBlob.size);
+
+        gifPreview.onload = () => {
+          gifDimsEl.textContent = gifPreview.naturalWidth + ' \u00d7 ' + gifPreview.naturalHeight + ' px';
+        };
+
+        outputSec.style.display = 'block';
+        setProgress(1);
+        progressLbl.textContent = 'Done!';
+
+        try { await ffmpeg.deleteFile(inName); } catch(_) {}
+        try { await ffmpeg.deleteFile(palName); } catch(_) {}
+        try { await ffmpeg.deleteFile(outName); } catch(_) {}
+
+      } catch (e) {
+        showError('Conversion failed: ' + e.message);
+        console.error(e);
+      } finally {
+        convertBtn.disabled = false;
+        convertBtn.textContent = 'Convert to GIF';
+      }
+    });
+
+    // --- Download ---
+    downloadBtn.addEventListener('click', () => {
+      if (!gifBlob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(gifBlob);
+      a.download = (selectedFile ? selectedFile.name.replace(/\.[^.]+$/, '') : 'output') + '.gif';
+      a.click();
+    });
+
+    // --- Helpers ---
+    function setProgress(val) {
+      progressFill.style.width = (val * 100).toFixed(1) + '%';
+    }
+
+    function appendLog(msg) {
+      logEl.textContent += msg + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = 'block';
+    }
+
+    function hideError() {
+      errorEl.style.display = 'none';
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+
+    function getExt(name) {
+      const m = name.match(/\.[^.]+$/);
+      return m ? m[0].toLowerCase() : '.video';
+    }
+
+    // Boot
+    loadFFmpeg();
+  </script>
+</body>
+</html>

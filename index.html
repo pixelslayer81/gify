@@ -169,6 +169,27 @@
       letter-spacing: 0.04em;
     }
 
+    /* ── Selected-video thumbnail ────────────────── */
+    #preview-video {
+      display: none;
+      max-width: 100%;
+      max-height: 168px;
+      margin: 0 auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-hi);
+    }
+
+    #drop-zone.has-file {
+      padding: 22px 24px;
+      border-style: solid;
+    }
+
+    #drop-zone.has-file .upload-arrow,
+    #drop-zone.has-file h2,
+    #drop-zone.has-file .drop-hint { display: none; }
+
+    #drop-zone.has-file #preview-video { display: block; }
+
     /* ── Settings grid ───────────────────────────── */
     .settings-grid {
       display: grid;
@@ -387,7 +408,7 @@
       display: none;
     }
 
-    #gif-preview {
+    #out-img, #out-video {
       width: 100%;
       border-radius: var(--radius);
       border: 1px solid var(--border);
@@ -483,6 +504,111 @@
       z-index: 1;
     }
 
+    /* ── Tab bar ─────────────────────────────────── */
+    .tab-card { padding-top: 22px; padding-bottom: 22px; }
+
+    .tab-bar {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
+      padding: 12px 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn.active {
+      color: var(--text);
+      background: rgba(240,235,225,0.04);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    /* ── Tab panels ──────────────────────────────── */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Sub-toggle (GIF: Manual / Target Size) ──── */
+    .subtoggle {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .subtoggle button {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.58rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .subtoggle button:last-child { border-right: none; }
+    .subtoggle button:hover { color: var(--text); }
+
+    .subtoggle button.active {
+      color: var(--text);
+      background: var(--accent);
+    }
+
+    /* ── Custom resolution row ───────────────────── */
+    .custom-res .res-inputs {
+      display: flex;
+      gap: 12px;
+    }
+
+    .custom-res .res-inputs > div { flex: 1; }
+
+    .custom-res input[type="number"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 0.72rem;
+      font-family: 'DM Mono', monospace;
+      outline: none;
+      letter-spacing: 0.04em;
+      -moz-appearance: textfield;
+    }
+
+    .custom-res input[type="number"]::-webkit-inner-spin-button,
+    .custom-res input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    .custom-res input[type="number"]:focus { border-color: var(--border-hi); }
+
+    .custom-res span {
+      font-size: 0.62rem;
+      color: var(--muted);
+      margin-top: 6px;
+      display: block;
+      letter-spacing: 0.08em;
+    }
+
     /* ── Scrollbar ───────────────────────────────── */
     #log::-webkit-scrollbar { width: 4px; }
     #log::-webkit-scrollbar-track { background: transparent; }
@@ -498,7 +624,7 @@
 
   <header>
     <h1>Gify</h1>
-    <p>Convert video to high&#8209;quality GIF &mdash; entirely in your browser</p>
+    <p>GIF &amp; MP4 compression &mdash; entirely in your browser</p>
   </header>
 
   <div class="card-group">
@@ -509,64 +635,206 @@
         <input type="file" id="file-input" accept="video/*,.mov,.mp4,.webm,.avi" />
         <span class="upload-arrow">↓</span>
         <h2>Drop your video here</h2>
-        <p>MOV &nbsp;&middot;&nbsp; MP4 &nbsp;&middot;&nbsp; WebM &nbsp;&middot;&nbsp; AVI</p>
+        <p class="drop-hint">MOV &nbsp;&middot;&nbsp; MP4 &nbsp;&middot;&nbsp; WebM &nbsp;&middot;&nbsp; AVI</p>
+        <video id="preview-video" muted loop playsinline preload="metadata"></video>
         <div id="file-name"></div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="card tab-card">
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="gif" role="tab">GIF</button>
+        <button class="tab-btn" data-tab="mp4" role="tab">Compress MP4</button>
       </div>
     </div>
 
     <!-- Settings -->
     <div class="card">
       <div class="section-label">Settings</div>
-      <div class="settings-grid">
 
-        <div class="field">
-          <label>Frame Rate</label>
-          <input type="range" id="fps" min="5" max="25" value="12" step="1" />
-          <div class="value-display"><span id="fps-val">12</span> fps</div>
+      <!-- ── GIF panel ─────────────────────────── -->
+      <div class="tab-panel active" id="panel-gif">
+
+        <div class="subtoggle" id="gif-subtoggle">
+          <button data-mode="manual" class="active">Manual</button>
+          <button data-mode="size">Target Size</button>
         </div>
 
-        <div class="field">
-          <label>Width</label>
-          <select id="width">
-            <option value="320">320 px &mdash; Small</option>
-            <option value="480" selected>480 px &mdash; Medium</option>
-            <option value="640">640 px &mdash; Large</option>
-            <option value="800">800 px &mdash; XL</option>
-            <option value="-1">Original</option>
-          </select>
-        </div>
+        <!-- GIF manual mode -->
+        <div id="gif-manual">
+          <div class="settings-grid">
 
-        <div class="field">
-          <label>Start Time</label>
-          <div class="trim-row">
-            <div>
-              <input type="number" id="start-time" min="0" step="0.1" placeholder="0" value="0" />
-              <span>seconds from start</span>
+            <div class="field">
+              <label>Frame Rate</label>
+              <input type="range" id="fps" min="5" max="25" value="12" step="1" />
+              <div class="value-display"><span id="fps-val">12</span> fps</div>
             </div>
+
+            <div class="field">
+              <label>Width</label>
+              <select id="width">
+                <option value="320">320 px &mdash; Small</option>
+                <option value="480" selected>480 px &mdash; Medium</option>
+                <option value="640">640 px &mdash; Large</option>
+                <option value="800">800 px &mdash; XL</option>
+                <option value="-1">Original</option>
+                <option value="custom">Custom&hellip;</option>
+              </select>
+            </div>
+
+            <div class="field custom-res" id="custom-res-gif" style="display:none; grid-column: 1 / -1;">
+              <label>Custom Size</label>
+              <div class="res-inputs">
+                <div>
+                  <input type="number" id="cw-gif" min="2" step="2" placeholder="width" />
+                  <span>width px</span>
+                </div>
+                <div>
+                  <input type="number" id="ch-gif" min="2" step="2" placeholder="auto" />
+                  <span>height px &mdash; blank keeps aspect</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Start Time</label>
+              <div class="trim-row">
+                <div>
+                  <input type="number" id="gif-start" min="0" step="0.1" placeholder="0" value="0" />
+                  <span>seconds from start</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Duration</label>
+              <div class="trim-row">
+                <div>
+                  <input type="number" id="gif-dur" min="0.5" max="60" step="0.5" placeholder="Full" />
+                  <span>leave blank for full</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" style="grid-column: 1 / -1;">
+              <label>Color Dithering</label>
+              <select id="dither">
+                <option value="premium">&#10022; Premium &mdash; Max Quality</option>
+                <option value="sierra2_4a" selected>Sierra2 4A &mdash; Recommended</option>
+                <option value="bayer:bayer_scale=3">Bayer Scale 3 &mdash; Compact</option>
+                <option value="floyd_steinberg">Floyd-Steinberg &mdash; Smooth</option>
+                <option value="none">None &mdash; Fastest</option>
+              </select>
+            </div>
+
           </div>
         </div>
 
-        <div class="field">
-          <label>Duration</label>
-          <div class="trim-row">
-            <div>
-              <input type="number" id="duration" min="0.5" max="60" step="0.5" placeholder="Full" />
-              <span>leave blank for full</span>
+        <!-- GIF target-size mode -->
+        <div id="gif-size" style="display:none;">
+          <div class="settings-grid">
+
+            <div class="field" style="grid-column: 1 / -1;">
+              <label>Target File Size</label>
+              <div class="trim-row">
+                <div>
+                  <input type="number" id="gif-target" min="0.1" step="0.5" placeholder="e.g. 2" />
+                  <span>megabytes &mdash; Gify shrinks settings to fit</span>
+                </div>
+              </div>
             </div>
+
+            <div class="field">
+              <label>Start Time</label>
+              <div class="trim-row">
+                <div>
+                  <input type="number" id="gifsize-start" min="0" step="0.1" placeholder="0" value="0" />
+                  <span>seconds from start</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Duration</label>
+              <div class="trim-row">
+                <div>
+                  <input type="number" id="gifsize-dur" min="0.5" max="60" step="0.5" placeholder="Full" />
+                  <span>leave blank for full</span>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
 
-        <div class="field" style="grid-column: 1 / -1;">
-          <label>Color Dithering</label>
-          <select id="dither">
-            <option value="sierra2_4a">Sierra2 4A &mdash; Recommended</option>
-            <option value="bayer:bayer_scale=3">Bayer Scale 3 &mdash; Compact</option>
-            <option value="floyd_steinberg">Floyd-Steinberg &mdash; Smooth</option>
-            <option value="none">None &mdash; Fastest</option>
-          </select>
-        </div>
+      </div><!-- /#panel-gif -->
 
-      </div>
+      <!-- ── MP4 panel ─────────────────────────── -->
+      <div class="tab-panel" id="panel-mp4">
+        <div class="settings-grid">
+
+          <div class="field">
+            <label>Frame Rate</label>
+            <input type="range" id="mp4-fps" min="10" max="60" value="30" step="1" />
+            <div class="value-display"><span id="mp4-fps-val">30</span> fps</div>
+          </div>
+
+          <div class="field">
+            <label>Width</label>
+            <select id="mp4-width">
+              <option value="480">480 px &mdash; Small</option>
+              <option value="720" selected>720 px &mdash; Medium</option>
+              <option value="1080">1080 px &mdash; Large</option>
+              <option value="1280">1280 px &mdash; HD</option>
+              <option value="-1">Original</option>
+              <option value="custom">Custom&hellip;</option>
+            </select>
+          </div>
+
+          <div class="field custom-res" id="custom-res-mp4" style="display:none; grid-column: 1 / -1;">
+            <label>Custom Size</label>
+            <div class="res-inputs">
+              <div>
+                <input type="number" id="cw-mp4" min="2" step="2" placeholder="width" />
+                <span>width px</span>
+              </div>
+              <div>
+                <input type="number" id="ch-mp4" min="2" step="2" placeholder="auto" />
+                <span>height px &mdash; blank keeps aspect</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="grid-column: 1 / -1;">
+            <label>Quality &mdash; <span id="mp4-crf-val">23</span> CRF (lower = better)</label>
+            <input type="range" id="mp4-crf" min="18" max="34" value="23" step="1" />
+            <div class="value-display">Smaller file &larr;&nbsp;&nbsp;&rarr; Better quality</div>
+          </div>
+
+          <div class="field">
+            <label>Start Time</label>
+            <div class="trim-row">
+              <div>
+                <input type="number" id="mp4-start" min="0" step="0.1" placeholder="0" value="0" />
+                <span>seconds from start</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Duration</label>
+            <div class="trim-row">
+              <div>
+                <input type="number" id="mp4-dur" min="0.5" step="0.5" placeholder="Full" />
+                <span>leave blank for full</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div><!-- /#panel-mp4 -->
+
     </div>
 
     <!-- Convert -->
@@ -590,12 +858,13 @@
   <!-- Output -->
   <div class="card-solo" id="output-section">
     <div class="section-label">Output</div>
-    <img id="gif-preview" src="" alt="GIF preview" />
+    <img id="out-img" src="" alt="preview" style="display:none;" />
+    <video id="out-video" controls loop playsinline style="display:none;"></video>
     <div class="output-meta">
       <div class="meta-info">
-        <span id="gif-size">&mdash;</span>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<span id="gif-dims">&mdash;</span>
+        <span id="out-size">&mdash;</span>&nbsp;&nbsp;&middot;&nbsp;&nbsp;<span id="out-dims">&mdash;</span>
       </div>
-      <button id="download-btn">Download GIF</button>
+      <button id="download-btn">Download</button>
     </div>
   </div>
 
@@ -646,29 +915,89 @@
 
     let ffmpeg = null;
     let selectedFile = null;
-    let gifBlob = null;
+    let outputBlob = null;
+    let outputExt  = 'gif';
+    let probedDuration = null;   // real video duration (s), cached per file
+
+    // --- Mode state ---
+    let currentTab = 'gif';      // 'gif' | 'mp4'
+    let gifMode    = 'manual';   // 'manual' | 'size'
+
+    const CONVERT_LABEL = () =>
+      currentTab === 'mp4' ? 'Compress to MP4'
+      : gifMode === 'size' ? 'Fit GIF to Target Size'
+      : 'Convert to GIF';
 
     // --- UI refs ---
     const dropZone    = document.getElementById('drop-zone');
     const fileInput   = document.getElementById('file-input');
     const fileNameEl  = document.getElementById('file-name');
+    const previewVideo= document.getElementById('preview-video');
+    let   previewURL  = null;
     const convertBtn  = document.getElementById('convert-btn');
     const progressWrap= document.getElementById('progress-wrap');
     const progressFill= document.getElementById('progress-fill');
     const progressLbl = document.getElementById('progress-label');
     const outputSec   = document.getElementById('output-section');
-    const gifPreview  = document.getElementById('gif-preview');
-    const gifSizeEl   = document.getElementById('gif-size');
-    const gifDimsEl   = document.getElementById('gif-dims');
+    const outImg      = document.getElementById('out-img');
+    const outVideo    = document.getElementById('out-video');
+    const outSizeEl   = document.getElementById('out-size');
+    const outDimsEl   = document.getElementById('out-dims');
     const downloadBtn = document.getElementById('download-btn');
     const logEl       = document.getElementById('log');
     const errorEl     = document.getElementById('error-msg');
     const loadingOv   = document.getElementById('loading-overlay');
     const fpsInput    = document.getElementById('fps');
     const fpsVal      = document.getElementById('fps-val');
+    const mp4Fps      = document.getElementById('mp4-fps');
+    const mp4FpsVal   = document.getElementById('mp4-fps-val');
+    const mp4Crf      = document.getElementById('mp4-crf');
+    const mp4CrfVal   = document.getElementById('mp4-crf-val');
 
-    // --- FPS display ---
+    // --- Live value displays ---
     fpsInput.addEventListener('input', () => { fpsVal.textContent = fpsInput.value; });
+    mp4Fps.addEventListener('input', () => { mp4FpsVal.textContent = mp4Fps.value; });
+    mp4Crf.addEventListener('input', () => { mp4CrfVal.textContent = mp4Crf.value; });
+
+    // --- Tabs ---
+    const panels = {
+      gif: document.getElementById('panel-gif'),
+      mp4: document.getElementById('panel-mp4'),
+    };
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentTab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        Object.entries(panels).forEach(([k, el]) => el.classList.toggle('active', k === currentTab));
+        outputSec.style.display = 'none';
+        if (selectedFile) convertBtn.textContent = CONVERT_LABEL();
+      });
+    });
+
+    // --- GIF Manual / Target-Size sub-toggle ---
+    const gifManualPane = document.getElementById('gif-manual');
+    const gifSizePane   = document.getElementById('gif-size');
+    document.querySelectorAll('#gif-subtoggle button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        gifMode = btn.dataset.mode;
+        document.querySelectorAll('#gif-subtoggle button')
+          .forEach(b => b.classList.toggle('active', b === btn));
+        gifManualPane.style.display = gifMode === 'manual' ? 'block' : 'none';
+        gifSizePane.style.display   = gifMode === 'size'   ? 'block' : 'none';
+        outputSec.style.display = 'none';
+        if (selectedFile) convertBtn.textContent = CONVERT_LABEL();
+      });
+    });
+
+    // --- Custom resolution reveal ---
+    document.getElementById('width').addEventListener('change', e => {
+      document.getElementById('custom-res-gif').style.display =
+        e.target.value === 'custom' ? 'block' : 'none';
+    });
+    document.getElementById('mp4-width').addEventListener('change', e => {
+      document.getElementById('custom-res-mp4').style.display =
+        e.target.value === 'custom' ? 'block' : 'none';
+    });
 
     // --- Drag & drop ---
     dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
@@ -686,9 +1015,18 @@
 
     function setFile(f) {
       selectedFile = f;
+      probedDuration = null;
+
+      // Thumbnail preview of the selected clip (silent, looping).
+      if (previewURL) URL.revokeObjectURL(previewURL);
+      previewURL = URL.createObjectURL(f);
+      previewVideo.src = previewURL;
+      previewVideo.play().catch(() => {});   // muted autoplay; ignore if blocked
+      dropZone.classList.add('has-file');
+
       fileNameEl.textContent = f.name + '  (' + formatBytes(f.size) + ')';
       convertBtn.disabled = false;
-      convertBtn.textContent = 'Convert to GIF';
+      convertBtn.textContent = CONVERT_LABEL();
       outputSec.style.display = 'none';
       hideError();
     }
@@ -703,7 +1041,7 @@
           const m = message.match(/time=(\d+):(\d+):([\d.]+)/);
           if (m) {
             const secs = parseInt(m[1]) * 3600 + parseInt(m[2]) * 60 + parseFloat(m[3]);
-            const dur = parseFloat(document.getElementById('duration').value) || estimatedDur;
+            const dur = estimatedDur;
             if (dur > 0) setProgress(Math.min(secs / dur, 0.95));
           }
         });
@@ -725,7 +1063,7 @@
 
     let estimatedDur = 10;
 
-    // --- Convert ---
+    // --- Convert dispatcher ---
     convertBtn.addEventListener('click', async () => {
       if (!selectedFile || !ffmpeg) return;
 
@@ -736,80 +1074,354 @@
       progressWrap.style.display = 'block';
       setProgress(0);
       convertBtn.disabled = true;
-      convertBtn.textContent = 'Converting...';
+      convertBtn.textContent = 'Working…';
 
+      const inName = 'input_' + Date.now() + getExt(selectedFile.name);
       try {
-        const fps     = parseInt(fpsInput.value);
-        const width   = document.getElementById('width').value;
-        const dither  = document.getElementById('dither').value;
-        const startT  = parseFloat(document.getElementById('start-time').value) || 0;
-        const durVal  = document.getElementById('duration').value;
-        estimatedDur  = durVal ? parseFloat(durVal) : 30;
-
-        const inName  = 'input_' + Date.now() + getExt(selectedFile.name);
-        const palName = 'palette.png';
-        const outName = 'output.gif';
-
         progressLbl.textContent = 'Writing input file...';
         await ffmpeg.writeFile(inName, await fetchFile(selectedFile));
 
-        const scaleFilter = width === '-1' ? `fps=${fps}` : `fps=${fps},scale=${width}:-1:flags=lanczos`;
-        const paletteFilter = `${scaleFilter},palettegen=stats_mode=diff`;
-        const gifFilter = `${scaleFilter}[x];[x][1:v]paletteuse=dither=${dither}`;
+        if (currentTab === 'mp4')      await convertMp4(inName);
+        else if (gifMode === 'size')   await convertGifTarget(inName);
+        else                           await convertGif(inName);
 
-        progressLbl.textContent = 'Step 1/2 — Generating palette...';
-        const pass1 = ['-ss', String(startT)];
-        if (durVal) pass1.push('-t', String(durVal));
-        pass1.push('-i', inName, '-vf', paletteFilter, '-y', palName);
-        await ffmpeg.exec(pass1);
-
-        setProgress(0.45);
-
-        progressLbl.textContent = 'Step 2/2 — Rendering GIF...';
-        const pass2 = ['-ss', String(startT)];
-        if (durVal) pass2.push('-t', String(durVal));
-        pass2.push('-i', inName, '-i', palName, '-lavfi', gifFilter, '-y', outName);
-        await ffmpeg.exec(pass2);
-
-        setProgress(0.98);
-        progressLbl.textContent = 'Reading output...';
-
-        const data = await ffmpeg.readFile(outName);
-        gifBlob = new Blob([data.buffer], { type: 'image/gif' });
-        const url = URL.createObjectURL(gifBlob);
-
-        gifPreview.src = url;
-        gifSizeEl.textContent = formatBytes(gifBlob.size);
-
-        gifPreview.onload = () => {
-          gifDimsEl.textContent = gifPreview.naturalWidth + ' \u00d7 ' + gifPreview.naturalHeight + ' px';
-        };
-
-        outputSec.style.display = 'block';
         setProgress(1);
         progressLbl.textContent = 'Done!';
-
-        try { await ffmpeg.deleteFile(inName); } catch(_) {}
-        try { await ffmpeg.deleteFile(palName); } catch(_) {}
-        try { await ffmpeg.deleteFile(outName); } catch(_) {}
-
       } catch (e) {
         showError('Conversion failed: ' + e.message);
         console.error(e);
       } finally {
+        try { await ffmpeg.deleteFile(inName); } catch(_) {}
         convertBtn.disabled = false;
-        convertBtn.textContent = 'Convert to GIF';
+        convertBtn.textContent = CONVERT_LABEL();
       }
     });
 
+    // --- GIF: manual ---
+    async function convertGif(inName) {
+      const fps    = parseInt(fpsInput.value);
+      const dither = document.getElementById('dither').value;
+      const { startT, durVal } = readTrim('gif');
+      estimatedDur = durVal ? parseFloat(durVal) : (await safeDur());
+
+      // Premium: near-original color via per-frame palettes, auto-fitted so the
+      // GIF stays at least 25% smaller than the source video (its own ladder).
+      if (dither === 'premium') { await convertGifPremium(inName); return; }
+
+      const s    = buildScale('gif');
+      const base = s ? `fps=${fps},${s}` : `fps=${fps}`;
+      const paletteFilter = `${base},palettegen=stats_mode=diff`;
+      const gifFilter     = `${base}[x];[x][1:v]paletteuse=dither=${dither}`;
+
+      progressLbl.textContent = 'Step 1/2 \u2014 Generating palette...';
+      const pass1 = [];
+      if (startT) pass1.push('-ss', String(startT));
+      pass1.push('-i', inName);
+      if (durVal) pass1.push('-t', String(durVal));
+      pass1.push('-vf', paletteFilter, '-y', 'palette.png');
+      await ffmpeg.exec(pass1);
+
+      setProgress(0.45);
+
+      progressLbl.textContent = 'Step 2/2 \u2014 Rendering GIF...';
+      const pass2 = [];
+      if (startT) pass2.push('-ss', String(startT));
+      pass2.push('-i', inName);
+      if (durVal) pass2.push('-t', String(durVal));
+      pass2.push('-i', 'palette.png', '-lavfi', gifFilter, '-y', 'output.gif');
+      await ffmpeg.exec(pass2);
+
+      progressLbl.textContent = 'Reading output...';
+      const data = await ffmpeg.readFile('output.gif');
+      showOutput(new Blob([data.buffer], { type: 'image/gif' }), 'gif', 'image/gif');
+
+      try { await ffmpeg.deleteFile('palette.png'); } catch(_) {}
+      try { await ffmpeg.deleteFile('output.gif'); } catch(_) {}
+    }
+
+    // --- GIF: premium (near-original color, auto-fit to ≤ 75% of source) ---
+    const PREMIUM_LADDER = [   // per-frame palettes; descend to meet the size cap
+      { w: 960, fps: 24 }, { w: 800, fps: 20 }, { w: 720, fps: 18 },
+      { w: 640, fps: 15 }, { w: 560, fps: 15 }, { w: 480, fps: 12 },
+      { w: 400, fps: 12 }, { w: 360, fps: 10 }, { w: 320, fps: 10 },
+      { w: 280, fps: 8  }, { w: 240, fps: 8  }, { w: 200, fps: 6  },
+    ];
+    // Global-palette fallbacks (much smaller) for already-tiny source files.
+    const PREMIUM_FALLBACK = [
+      { w: 240, fps: 6, colors: 128 }, { w: 200, fps: 6, colors: 96 },
+      { w: 160, fps: 5, colors: 64  }, { w: 128, fps: 5, colors: 48 },
+    ];
+
+    function gifStartWidth() {
+      const sel = document.getElementById('width').value;
+      if (sel === 'custom') {
+        const w = parseInt(document.getElementById('cw-gif').value);
+        return w > 0 ? w : 960;
+      }
+      if (sel === '-1') return Infinity;   // Original — no width cap
+      return parseInt(sel);
+    }
+
+    async function encodeGifOnePass(inName, filter, startT, durVal) {
+      const a = [];
+      if (startT) a.push('-ss', String(startT));
+      a.push('-i', inName);
+      if (durVal) a.push('-t', String(durVal));
+      a.push('-lavfi', filter, '-y', 'output.gif');
+      await ffmpeg.exec(a);
+      const data = await ffmpeg.readFile('output.gif');
+      const blob = new Blob([data.buffer], { type: 'image/gif' });
+      try { await ffmpeg.deleteFile('output.gif'); } catch(_) {}
+      return blob;
+    }
+
+    async function encodeGifGlobal(inName, base, colors, startT, durVal) {
+      const p1 = [];
+      if (startT) p1.push('-ss', String(startT));
+      p1.push('-i', inName);
+      if (durVal) p1.push('-t', String(durVal));
+      p1.push('-vf', `${base},palettegen=stats_mode=diff:max_colors=${colors}`, '-y', 'pal.png');
+      await ffmpeg.exec(p1);
+      const p2 = [];
+      if (startT) p2.push('-ss', String(startT));
+      p2.push('-i', inName);
+      if (durVal) p2.push('-t', String(durVal));
+      p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a`, '-y', 'output.gif');
+      await ffmpeg.exec(p2);
+      const data = await ffmpeg.readFile('output.gif');
+      const blob = new Blob([data.buffer], { type: 'image/gif' });
+      try { await ffmpeg.deleteFile('pal.png'); } catch(_) {}
+      try { await ffmpeg.deleteFile('output.gif'); } catch(_) {}
+      return blob;
+    }
+
+    async function convertGifPremium(inName) {
+      const { startT, durVal } = readTrim('gif');
+      estimatedDur = durVal ? parseFloat(durVal) : (await safeDur());
+      const targetBytes = Math.floor(selectedFile.size * 0.75);   // ≥ 25% smaller than source
+      const capW   = gifStartWidth();
+      const capFps = parseInt(fpsInput.value);
+
+      appendLog(`Premium cap: ≤ ${formatBytes(targetBytes)} (75% of ${formatBytes(selectedFile.size)} source).`);
+
+      let steps = PREMIUM_LADDER.filter(s => s.w <= capW);
+      if (steps.length === 0) steps = [PREMIUM_LADDER[PREMIUM_LADDER.length - 1]];
+      const total = steps.length + PREMIUM_FALLBACK.length;
+
+      let best = null, fitted = false, n = 0;
+
+      // Phase 1 — per-frame palettes (near-original color), shrink to fit.
+      for (let i = 0; i < steps.length; i++, n++) {
+        const w = steps[i].w, fps = Math.min(steps[i].fps, capFps);
+        progressLbl.textContent = `Premium — near-original @ ${w}px/${fps}fps…`;
+        setProgress(n / total);
+        const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+        const filter = `${base},split[s0][s1];[s0]palettegen=stats_mode=single[p];[s1][p]paletteuse=new=1:dither=sierra2_4a`;
+        best = await encodeGifOnePass(inName, filter, startT, durVal);
+        appendLog(`→ per-frame ${w}px/${fps}fps = ${formatBytes(best.size)}`);
+        if (best.size <= targetBytes) { fitted = true; break; }
+      }
+
+      // Phase 2 — global palette w/ fewer colors (much smaller) if still over.
+      if (!fitted) {
+        for (let i = 0; i < PREMIUM_FALLBACK.length; i++, n++) {
+          const s = PREMIUM_FALLBACK[i];
+          const w = Math.min(s.w, capW), fps = Math.min(s.fps, capFps);
+          progressLbl.textContent = `Premium — fitting size @ ${w}px/${fps}fps/${s.colors}c…`;
+          setProgress(n / total);
+          const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+          best = await encodeGifGlobal(inName, base, s.colors, startT, durVal);
+          appendLog(`→ global ${w}px/${fps}fps/${s.colors}c = ${formatBytes(best.size)}`);
+          if (best.size <= targetBytes) { fitted = true; break; }
+        }
+      }
+
+      if (!fitted) {
+        appendLog(`Note: could not get under ${formatBytes(targetBytes)}; returning smallest (${formatBytes(best.size)}).`);
+      }
+      showOutput(best, 'gif', 'image/gif');
+    }
+
+    // --- GIF: iterative target size ---
+    const GIF_LADDER = [
+      { w: 640, fps: 15, colors: 256 }, { w: 560, fps: 15, colors: 256 },
+      { w: 480, fps: 12, colors: 256 }, { w: 480, fps: 12, colors: 192 },
+      { w: 400, fps: 12, colors: 128 }, { w: 360, fps: 10, colors: 128 },
+      { w: 320, fps: 10, colors: 96  }, { w: 280, fps: 8,  colors: 64  },
+      { w: 240, fps: 8,  colors: 48  },
+    ];
+
+    async function convertGifTarget(inName) {
+      const targetMB = parseFloat(document.getElementById('gif-target').value);
+      if (!(targetMB > 0)) throw new Error('Enter a target size in MB.');
+      const targetBytes = targetMB * 1024 * 1024;
+      const { startT, durVal } = readTrim('gifsize');
+      estimatedDur = durVal ? parseFloat(durVal) : (await safeDur());
+
+      let best = null, fitted = false;
+      for (let i = 0; i < GIF_LADDER.length; i++) {
+        const { w, fps, colors } = GIF_LADDER[i];
+        progressLbl.textContent =
+          `Target size \u2014 try ${i + 1}/${GIF_LADDER.length} (${w}px \u00b7 ${fps}fps \u00b7 ${colors} colors)\u2026`;
+        setProgress(i / GIF_LADDER.length);
+
+        const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+
+        const p1 = [];
+        if (startT) p1.push('-ss', String(startT));
+        p1.push('-i', inName);
+        if (durVal) p1.push('-t', String(durVal));
+        p1.push('-vf', `${base},palettegen=stats_mode=diff:max_colors=${colors}`, '-y', 'pal.png');
+        await ffmpeg.exec(p1);
+
+        const p2 = [];
+        if (startT) p2.push('-ss', String(startT));
+        p2.push('-i', inName);
+        if (durVal) p2.push('-t', String(durVal));
+        p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a`,
+                '-y', 'out.gif');
+        await ffmpeg.exec(p2);
+
+        const data = await ffmpeg.readFile('out.gif');
+        best = new Blob([data.buffer], { type: 'image/gif' });
+        appendLog(`\u2192 ${w}px/${fps}fps/${colors}c = ${formatBytes(best.size)} (target ${formatBytes(targetBytes)})`);
+        if (best.size <= targetBytes) { fitted = true; break; }
+      }
+
+      if (!fitted) {
+        appendLog(`Note: smallest setting is ${formatBytes(best.size)} \u2014 could not reach ${targetMB} MB. Returning best effort.`);
+      }
+      showOutput(best, 'gif', 'image/gif');
+
+      try { await ffmpeg.deleteFile('pal.png'); } catch(_) {}
+      try { await ffmpeg.deleteFile('out.gif'); } catch(_) {}
+    }
+
+    // --- MP4: quality-based H.264 ---
+    async function convertMp4(inName) {
+      const fps = parseInt(mp4Fps.value);
+      const crf = mp4Crf.value;
+      const s   = buildScale('mp4');
+      const vf  = s ? `fps=${fps},${s}` : `fps=${fps}`;
+      const { startT, durVal } = readTrim('mp4');
+      estimatedDur = durVal ? parseFloat(durVal) : (await safeDur());
+
+      const args = [];
+      if (startT) args.push('-ss', String(startT));
+      args.push('-i', inName);
+      if (durVal) args.push('-t', String(durVal));
+      args.push(
+        '-vf', vf,
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '128k',
+        '-movflags', '+faststart',
+        '-y', 'output.mp4'
+      );
+
+      progressLbl.textContent = 'Encoding H.264\u2026 (single-threaded \u2014 this can take a while)';
+      await ffmpeg.exec(args);
+
+      progressLbl.textContent = 'Reading output...';
+      const data = await ffmpeg.readFile('output.mp4');
+      showOutput(new Blob([data.buffer], { type: 'video/mp4' }), 'mp4', 'video/mp4');
+
+      try { await ffmpeg.deleteFile('output.mp4'); } catch(_) {}
+    }
+
+    // --- Show output (img for GIF, video for MP4) ---
+    function showOutput(blob, ext, mime) {
+      outputBlob = blob;
+      outputExt  = ext;
+      const url  = URL.createObjectURL(blob);
+      outSizeEl.textContent = formatBytes(blob.size);
+
+      if (ext === 'gif') {
+        outVideo.pause();
+        outVideo.style.display = 'none';
+        outVideo.removeAttribute('src');
+        outVideo.load();
+        outImg.src = url;
+        outImg.style.display = 'block';
+        outImg.onload = () => {
+          outDimsEl.textContent = outImg.naturalWidth + ' \u00d7 ' + outImg.naturalHeight + ' px';
+        };
+      } else {
+        outImg.style.display = 'none';
+        outImg.removeAttribute('src');
+        outVideo.src = url;
+        outVideo.style.display = 'block';
+        outVideo.onloadedmetadata = () => {
+          outDimsEl.textContent = outVideo.videoWidth + ' \u00d7 ' + outVideo.videoHeight + ' px';
+        };
+      }
+      downloadBtn.textContent = 'Download ' + ext.toUpperCase();
+      outputSec.style.display = 'block';
+    }
+
     // --- Download ---
     downloadBtn.addEventListener('click', () => {
-      if (!gifBlob) return;
+      if (!outputBlob) return;
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(gifBlob);
-      a.download = (selectedFile ? selectedFile.name.replace(/\.[^.]+$/, '') : 'output') + '.gif';
+      a.href = URL.createObjectURL(outputBlob);
+      a.download = (selectedFile ? selectedFile.name.replace(/\.[^.]+$/, '') : 'output') + '.' + outputExt;
       a.click();
     });
+
+    // --- Build scale filter segment (enforces even dims for x264) ---
+    function buildScale(mode) {
+      const isGif = mode === 'gif';
+      const sel   = document.getElementById(isGif ? 'width' : 'mp4-width').value;
+      const auto  = isGif ? '-1' : '-2';                 // GIF: any; x264: even
+      const lanc  = isGif ? ':flags=lanczos' : '';
+      if (sel === '-1') return null;                     // Original
+      if (sel === 'custom') {
+        const w = parseInt(document.getElementById('cw-' + mode).value);
+        if (!(w > 0)) throw new Error('Enter a custom width.');
+        const W = isGif ? w : (w % 2 ? w + 1 : w);
+        const hRaw = document.getElementById('ch-' + mode).value;
+        if (hRaw) {
+          const h = parseInt(hRaw);
+          const H = isGif ? h : (h % 2 ? h + 1 : h);
+          return `scale=${W}:${H}${lanc}`;
+        }
+        return `scale=${W}:${auto}${lanc}`;
+      }
+      return `scale=${sel}:${auto}${lanc}`;              // preset width, auto height
+    }
+
+    // --- Read a panel's trim fields ---
+    function readTrim(prefix) {
+      const startT = parseFloat(document.getElementById(prefix + '-start').value) || 0;
+      const durVal = document.getElementById(prefix + '-dur').value;
+      return { startT, durVal };
+    }
+
+    // --- Real video duration via a hidden <video> (cached per file) ---
+    function getVideoDuration(file) {
+      return new Promise((resolve, reject) => {
+        const v = document.createElement('video');
+        v.preload = 'metadata';
+        const url = URL.createObjectURL(file);
+        const done = () => URL.revokeObjectURL(url);
+        v.onloadedmetadata = () => {
+          const d = v.duration; done();
+          (isFinite(d) && d > 0) ? resolve(d) : reject(new Error('Unknown duration'));
+        };
+        v.onerror = () => { done(); reject(new Error('Cannot read video metadata')); };
+        v.src = url;
+      });
+    }
+
+    // --- Best-effort duration for progress (never throws) ---
+    async function safeDur() {
+      if (probedDuration) return probedDuration;
+      try {
+        probedDuration = await getVideoDuration(selectedFile);
+        return probedDuration;
+      } catch (_) {
+        return 30;   // fallback estimate
+      }
+    }
 
     // --- Helpers ---
     function setProgress(val) {

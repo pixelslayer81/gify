@@ -1118,9 +1118,10 @@
       if (dither === 'premium') { await convertGifPremium(inName); return; }
 
       const s    = buildScale('gif');
-      // Sharpen after the scale (or on originals) to recover downscale softness.
-      const scalePart = s ? `${s},${GIF_SHARPEN}` : GIF_SHARPEN;
-      const base = `fps=${fps},${scalePart}`;
+      // Sharpen only counters downscale softness — skip it at Original size so
+      // the frames stay faithful to the source's native dimensions.
+      const scalePart = s ? `${s},${GIF_SHARPEN}` : null;
+      const base = scalePart ? `fps=${fps},${scalePart}` : `fps=${fps}`;
       // stats_mode=full builds the palette from the whole frame (not just moving
       // pixels), so static detail keeps its colors — less banding, crisper look.
       const paletteFilter = `${base},palettegen=stats_mode=full`;
@@ -1216,6 +1217,20 @@
       const targetBytes = Math.floor(selectedFile.size * 0.75);   // ≥ 25% smaller than source
       const capW   = gifStartWidth();
       const capFps = parseInt(fpsInput.value);
+
+      // "Original" width = keep the source's native dimensions. Do a single
+      // full-resolution per-frame-palette encode (no downscale ladder, no
+      // sharpen) and return it as-is — the size cap is intentionally skipped.
+      if (capW === Infinity) {
+        progressLbl.textContent = `Premium — original size @ ${capFps}fps…`;
+        setProgress(0.2);
+        const base   = `fps=${capFps}`;
+        const filter = `${base},split[s0][s1];[s0]palettegen=stats_mode=single[p];[s1][p]paletteuse=new=1:dither=sierra2_4a`;
+        const out    = await encodeGifOnePass(inName, filter, startT, durVal);
+        appendLog(`→ per-frame original size = ${formatBytes(out.size)} (size cap skipped — Original selected)`);
+        showOutput(out, 'gif', 'image/gif');
+        return;
+      }
 
       appendLog(`Premium cap: ≤ ${formatBytes(targetBytes)} (75% of ${formatBytes(selectedFile.size)} source).`);
 

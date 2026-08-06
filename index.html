@@ -722,7 +722,7 @@
               <select id="dither">
                 <option value="premium">&#10022; Premium &mdash; Max Quality</option>
                 <option value="sierra2_4a" selected>Sierra2 4A &mdash; Recommended</option>
-                <option value="bayer:bayer_scale=3">Bayer Scale 3 &mdash; Compact</option>
+                <option value="bayer:bayer_scale=2">Bayer &mdash; Patterned, stable in motion</option>
                 <option value="floyd_steinberg">Floyd-Steinberg &mdash; Smooth</option>
                 <option value="none">None &mdash; Fastest</option>
               </select>
@@ -912,6 +912,15 @@
     // ── App ──────────────────────────────────────────────────────
     const { FFmpeg } = FFmpegWASM;
     const { fetchFile } = FFmpegUtil;
+
+    // --- GIF quality tuning ---------------------------------------------
+    // Sharper downscaling: accurate_rnd stops rounding error from accumulating,
+    // full_chroma_int does proper chroma interpolation on YUV→RGB so colored
+    // edges stay crisp instead of bleeding. A mild unsharp then recovers the
+    // detail that any downscale softens. Both are near-free on file size.
+    const GIF_SWS     = 'lanczos+accurate_rnd+full_chroma_int';
+    const GIF_SHARPEN = 'unsharp=3:3:0.7';   // luma only, small radius — crisp, no halos
+    const gifScale = (w) => `scale=${w}:-1:flags=${GIF_SWS},${GIF_SHARPEN}`;
 
     let ffmpeg = null;
     let selectedFile = null;
@@ -1109,9 +1118,15 @@
       if (dither === 'premium') { await convertGifPremium(inName); return; }
 
       const s    = buildScale('gif');
-      const base = s ? `fps=${fps},${s}` : `fps=${fps}`;
-      const paletteFilter = `${base},palettegen=stats_mode=diff`;
-      const gifFilter     = `${base}[x];[x][1:v]paletteuse=dither=${dither}`;
+      // Sharpen after the scale (or on originals) to recover downscale softness.
+      const scalePart = s ? `${s},${GIF_SHARPEN}` : GIF_SHARPEN;
+      const base = `fps=${fps},${scalePart}`;
+      // stats_mode=full builds the palette from the whole frame (not just moving
+      // pixels), so static detail keeps its colors — less banding, crisper look.
+      const paletteFilter = `${base},palettegen=stats_mode=full`;
+      // diff_mode=rectangle only re-dithers the changed region each frame, so
+      // static areas keep a stable pattern instead of shimmering ("dither crawl").
+      const gifFilter     = `${base}[x];[x][1:v]paletteuse=dither=${dither}:diff_mode=rectangle`;
 
       progressLbl.textContent = 'Step 1/2 \u2014 Generating palette...';
       const pass1 = [];
@@ -1186,7 +1201,7 @@
       if (startT) p2.push('-ss', String(startT));
       p2.push('-i', inName);
       if (durVal) p2.push('-t', String(durVal));
-      p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a`, '-y', 'output.gif');
+      p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle`, '-y', 'output.gif');
       await ffmpeg.exec(p2);
       const data = await ffmpeg.readFile('output.gif');
       const blob = new Blob([data.buffer], { type: 'image/gif' });
@@ -1215,7 +1230,7 @@
         const w = steps[i].w, fps = Math.min(steps[i].fps, capFps);
         progressLbl.textContent = `Premium — near-original @ ${w}px/${fps}fps…`;
         setProgress(n / total);
-        const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+        const base = `fps=${fps},${gifScale(w)}`;
         const filter = `${base},split[s0][s1];[s0]palettegen=stats_mode=single[p];[s1][p]paletteuse=new=1:dither=sierra2_4a`;
         best = await encodeGifOnePass(inName, filter, startT, durVal);
         appendLog(`→ per-frame ${w}px/${fps}fps = ${formatBytes(best.size)}`);
@@ -1229,7 +1244,7 @@
           const w = Math.min(s.w, capW), fps = Math.min(s.fps, capFps);
           progressLbl.textContent = `Premium — fitting size @ ${w}px/${fps}fps/${s.colors}c…`;
           setProgress(n / total);
-          const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+          const base = `fps=${fps},${gifScale(w)}`;
           best = await encodeGifGlobal(inName, base, s.colors, startT, durVal);
           appendLog(`→ global ${w}px/${fps}fps/${s.colors}c = ${formatBytes(best.size)}`);
           if (best.size <= targetBytes) { fitted = true; break; }
@@ -1265,7 +1280,7 @@
           `Target size \u2014 try ${i + 1}/${GIF_LADDER.length} (${w}px \u00b7 ${fps}fps \u00b7 ${colors} colors)\u2026`;
         setProgress(i / GIF_LADDER.length);
 
-        const base = `fps=${fps},scale=${w}:-1:flags=lanczos`;
+        const base = `fps=${fps},${gifScale(w)}`;
 
         const p1 = [];
         if (startT) p1.push('-ss', String(startT));
@@ -1278,7 +1293,7 @@
         if (startT) p2.push('-ss', String(startT));
         p2.push('-i', inName);
         if (durVal) p2.push('-t', String(durVal));
-        p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a`,
+        p2.push('-i', 'pal.png', '-lavfi', `${base}[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle`,
                 '-y', 'out.gif');
         await ffmpeg.exec(p2);
 
@@ -1372,7 +1387,7 @@
       const isGif = mode === 'gif';
       const sel   = document.getElementById(isGif ? 'width' : 'mp4-width').value;
       const auto  = isGif ? '-1' : '-2';                 // GIF: any; x264: even
-      const lanc  = isGif ? ':flags=lanczos' : '';
+      const lanc  = isGif ? `:flags=${GIF_SWS}` : '';
       if (sel === '-1') return null;                     // Original
       if (sel === 'custom') {
         const w = parseInt(document.getElementById('cw-' + mode).value);
